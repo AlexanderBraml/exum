@@ -1,0 +1,11 @@
+{
+  "version": "0.0.1",
+  "configurations": [
+    {
+      "name": "exum",
+      "runtimeExecutable": "uv",
+      "runtimeArgs": ["run", "python", "-m", "exum.server", "--port", "8080"],
+      "port": 8080
+    }
+  ]
+}
