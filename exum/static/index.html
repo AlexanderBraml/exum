@@ -40,6 +40,14 @@
   .presets { display: grid; grid-template-columns: repeat(5, 1fr); gap: 8px; }
   .presets button { height: 44px; font-size: 17px; border-radius: 10px; }
   .presets button.on { background: var(--accent); }
+  .mode { display: flex; justify-content: space-between; align-items: center; gap: 10px; }
+  .mode .value { font-size: clamp(22px, 7vw, 30px); }
+  .tag { font-size: 13px; padding: 4px 10px; border-radius: 99px; background: var(--line); color: var(--muted); white-space: nowrap; }
+  .tag.on { background: var(--accent); color: #fff; }
+  .sim { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+  .stepper { display: grid; grid-template-columns: 44px 1fr 44px; align-items: center; gap: 6px; margin-top: 6px; }
+  .stepper button { height: 44px; font-size: 24px; border-radius: 10px; }
+  .stepper span { text-align: center; font-size: 22px; font-weight: 600; font-variant-numeric: tabular-nums; }
   footer { display: flex; justify-content: flex-end; }
   footer button { height: 36px; font-size: 14px; padding: 0 14px; border-radius: 10px; background: var(--card); color: var(--muted); }
 </style>
@@ -61,6 +69,11 @@
     <div class="card"><div class="label">Energy</div><div class="value"><span id="energy">0</span><span class="unit">kJ</span></div></div>
   </section>
 
+  <section class="card mode">
+    <div><div class="label">Mode</div><div class="value" id="mode">Manual</div></div>
+    <span id="app" class="tag">no app</span>
+  </section>
+
   <section class="card level">
     <div class="label">Resistance level</div>
     <div class="level-row">
@@ -70,6 +83,16 @@
     </div>
     <input id="slider" type="range" min="1" max="20" value="1" aria-label="Resistance level">
     <div class="presets" id="presets"></div>
+  </section>
+
+  <section class="card">
+    <div class="label">Slope mode (free ride)</div>
+    <div class="sim">
+      <div><div class="label">Level at 0 %</div>
+        <div class="stepper"><button data-k="base_level" data-d="-1">−</button><span id="base">5</span><button data-k="base_level" data-d="1">+</button></div></div>
+      <div><div class="label">Levels per 1 %</div>
+        <div class="stepper"><button data-k="grade_gain" data-d="-0.25">−</button><span id="gain">1</span><button data-k="grade_gain" data-d="0.25">+</button></div></div>
+    </div>
   </section>
 
   <footer><button id="reset">Reset totals</button></footer>
@@ -98,6 +121,16 @@ function render(s) {
     : `${Math.floor(t / 60)}:${String(t % 60).padStart(2, "0")}`;
   $("distance").textContent = (s.distance ?? 0).toFixed(2);
   $("energy").textContent = Math.round(s.energy ?? 0);
+  const modes = {
+    manual: "Manual",
+    erg: `ERG · ${s.target_power} W`,
+    sim: `Slope · ${(s.grade ?? 0).toFixed(1)} %`,
+    resistance: "App resistance",
+  };
+  $("mode").textContent = modes[s.mode] ?? s.mode ?? "Manual";
+  $("app").textContent = s.app_connected ? "app connected" : "no app";
+  $("app").classList.toggle("on", !!s.app_connected);
+  if (s.base_level != null) { $("base").textContent = s.base_level; $("gain").textContent = s.grade_gain; }
   if (s.level != null) {
     $("level").textContent = s.level;
     $("slider").min = s.min_level; $("slider").max = s.max_level;
@@ -112,6 +145,8 @@ $("minus").onclick = () => send({ delta: -1 });
 $("plus").onclick = () => send({ delta: 1 });
 $("slider").oninput = e => { sliding = true; $("level").textContent = e.target.value; };
 $("slider").onchange = e => { sliding = false; send({ level: +e.target.value }); };
+document.querySelectorAll(".stepper button").forEach(b => b.onclick = () =>
+  send({ [b.dataset.k]: (b.dataset.k === "base_level" ? state.base_level : state.grade_gain) + +b.dataset.d }));
 $("reset").onclick = () => { if (confirm("Reset time, distance and energy?")) send({ reset: true }); };
 for (const l of [1, 5, 10, 15, 20]) {
   const b = document.createElement("button");
